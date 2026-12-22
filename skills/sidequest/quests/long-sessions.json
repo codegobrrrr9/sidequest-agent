@@ -1,0 +1,1 @@
+{"id":"long-sessions","title":"Fresh start","metric":"longTurnPct","unit":"% of turns past 150K context","worry":10,"files":null,"rule":"When a task is finished and context is past 150K, write a five-line handoff and suggest starting a new session."}

@@ -1,0 +1,1 @@
+{"id":"rewrites","title":"Cut, do not rebuild","metric":"rewritesPer100","unit":"large rewrites per 100 turns","worry":0.5,"files":"rewrites","rule":"Change existing files with targeted edits. Write a whole file only when it is new."}

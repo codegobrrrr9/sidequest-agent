@@ -1,0 +1,1 @@
+{"id":"big-outputs","title":"Trim the noise","metric":"bigOutputsPer100","unit":"oversized command outputs per 100 turns","worry":1,"files":null,"rule":"Pipe long command output through head, tail or a search. Never print more than 100 lines into the conversation."}

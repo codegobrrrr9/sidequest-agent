@@ -1,0 +1,12 @@
+{
+  "name": "sidequest",
+  "version": "0.1.0",
+  "description": "Your Claude Code habits as a character you level up, with one quest at a time. Local, nothing uploaded.",
+  "author": {
+    "name": "codegobrrrr9",
+    "url": "https://github.com/codegobrrrr9"
+  },
+  "homepage": "https://github.com/codegobrrrr9/sidequest-agent",
+  "repository": "https://github.com/codegobrrrr9/sidequest-agent",
+  "license": "MIT"
+}

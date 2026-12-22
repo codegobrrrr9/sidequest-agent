@@ -1,0 +1,1 @@
+{"id":"whole-reads","title":"Aim before you read","metric":"wholeReadsPer100","unit":"whole reads of long files per 100 turns","worry":1,"files":"wholeReads","rule":"For files over 300 lines, search for the symbol first and read only the range around it."}

@@ -1,0 +1,1 @@
+{"id":"rereads","title":"Read it once","metric":"rereadsPer100","unit":"repeat reads per 100 turns","worry":2,"files":"rereads","rule":"Do not re-read a file you already read and have not changed. After an edit, re-read only the changed lines."}

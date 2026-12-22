@@ -1,0 +1,11 @@
+{
+  "name": "sidequest-agent",
+  "version": "0.1.0",
+  "description": "Turn your Claude Code habits into a character you level up: one quest at a time, checked against your own logs. Local, zero dependencies.",
+  "type": "module",
+  "bin": { "sidequest-agent": "./skills/sidequest/bin/sidequest.js" },
+  "scripts": { "test": "node --test tests/*.test.js", "demo": "node skills/sidequest/bin/sidequest.js --demo" },
+  "engines": { "node": ">=22" },
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/codegobrrrr9/sidequest-agent" }
+}

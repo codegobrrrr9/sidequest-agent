@@ -1,0 +1,88 @@
+# Sidequest
+
+**Your Claude Code habits, as a 3D character you level up.**
+
+Sidequest reads the session logs Claude Code already keeps on your computer, turns your habits into a character, and gives you one quest aimed at your biggest waste. Paste the quest's rule into `CLAUDE.md`, run it again a week later, and see whether the number moved.
+
+Nothing is uploaded. It has no server, no account, no dependencies and no network code.
+
+## Run it
+
+Needs Node 22 or newer, and a browser with WebGL2 for the 3D character.
+
+```
+npx github:codegobrrrr9/sidequest-agent
+```
+
+It writes one HTML file to `~/.sidequest-agent/report.html` and opens it. To try it with made-up data first, add `--demo`.
+
+Options: `--days 90` (default 30), `--no-open`, `--json`, `--out file.html`.
+
+## Run it from your agent
+
+In Claude Code:
+
+```
+/plugin marketplace add codegobrrrr9/sidequest-agent
+/plugin install sidequest@sidequest
+```
+
+Or copy the folder `skills/sidequest/` to `~/.claude/skills/sidequest/`. Then type `/sidequest`. The agent tells you your class and quest, and offers to add the quest's rule to your `CLAUDE.md`. It only does so if you say yes.
+
+## What you get
+
+- **A character** that idles, blinks, watches your cursor and jumps when you tap it. Drag to turn it, or switch the slow spin off.
+- **Five stats** from 0 to 100: Focus, Economy, Precision, Rigor and Delegation. Every formula is printed in the report.
+- **One quest at a time**, lasting a week.
+- **A share card** (PNG) with your class, level, stats and counts. No prompts, code, file names or project names.
+
+## Classes
+
+| Class | How you get it (first match wins) |
+|---|---|
+| Apprentice | Fewer than 50 turns logged |
+| Night Owl | 40% or more of your messages sent between 10 pm and 5 am |
+| Risk Taker | Three or more sessions with edits, and 20% or fewer of them ran tests |
+| Sniper | Focus and Precision both 75 or higher |
+| Guardian | 70% or more of editing sessions ran tests |
+| Commander | Delegation 60 or higher |
+| Hoarder | Focus or Economy under 40 |
+| Adventurer | None of the above |
+
+## Quests
+
+Stop re-reading unchanged files. Read ranges instead of long files. Trim long command output. Edit instead of rewriting. Start a fresh session past 150K context.
+
+To keep it fair:
+
+- Quests compare a rate per 100 turns, so a quiet week is not progress.
+- Too few turns is "not enough data", not a win.
+- Levels come from cleared quests and the days you check in, never from tokens used.
+- A cleared quest means the number went down. It does not prove the rule caused it.
+
+## Privacy
+
+- The report is built and stays on your machine. It can show a few file names so the quest is useful.
+- `~/.sidequest-agent/history.json` holds quest numbers and check-in dates only.
+- The terminal output, which is all an agent sees, has your class, level, quest, rule and the report's location.
+
+Tests plant marker strings in fake logs and fail if they reach the share data, the history or the terminal output.
+
+## Limits
+
+- **Claude Code only.**
+- Only common test commands are recognised (`npm test`, `pytest`, `go test`, `cargo test` and similar). If you test another way, Rigor will be too low and you may be called a Risk Taker unfairly.
+- A file changed by a shell command still counts as unchanged, so reading it again counts as a repeat.
+- Claude Code removes old logs over time, so only what is still on disk is counted.
+- The plugin install commands above have not been tried end to end yet.
+- **Not measured:** whether the quests improve anyone's work, or whether the classes mean anything beyond the ratios behind them.
+
+## Checked
+
+On one Windows machine ([benchmarks/results.md](benchmarks/results.md)): turn and file-read counts matched a separate transcript meter on all 264 log files, and a run over about 1.7 GB of logs took 11.7 seconds (one run).
+
+```
+npm test
+```
+
+Built by [Neil](https://x.com/neil_xbt). MIT license.
