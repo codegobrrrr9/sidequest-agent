@@ -2,6 +2,8 @@
 
 **Your Claude Code habits, as a 3D character you level up.**
 
+![Sidequest: a Sniper character standing on a grass base beside its quest, stats and quest log](docs/screenshot.webp)
+
 Sidequest reads the session logs Claude Code already keeps on your computer, turns your habits into a character, and gives you one quest aimed at your biggest waste. Paste the quest's rule into `CLAUDE.md`, run it again a week later, and see whether the number moved.
 
 Nothing is uploaded. It has no server, no account, no dependencies and no network code.
