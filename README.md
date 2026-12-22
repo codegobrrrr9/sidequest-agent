@@ -13,8 +13,10 @@ Nothing is uploaded. It has no server, no account, no dependencies and no networ
 Needs Node 22 or newer, and a browser with WebGL2 for the 3D character.
 
 ```
-npx github:codegobrrrr9/sidequest-agent
+npx --allow-git=all github:codegobrrrr9/sidequest-agent
 ```
+
+The `--allow-git=all` flag is needed on npm 12, which blocks installs straight from GitHub by default.
 
 It writes one HTML file to `~/.sidequest-agent/report.html` and opens it. To try it with made-up data first, add `--demo`.
 

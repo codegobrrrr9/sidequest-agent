@@ -157,6 +157,25 @@ d.append(tbl); rc.append(d);
 
 panel.append(el('p', 'note', 'These are habits counted from your logs, not a measure of how good your work is. File names appear only in this local file, never on the share card.'));
 
+// the tab icon is your character's head: draw only the head, then crop to what was drawn
+(function favicon() {
+  const model = figureModel(M.cls.id);
+  model.parts = model.parts.filter(p => p.g === 'head' || p.g === 'eyes');
+  const shot = document.createElement('canvas'); shot.width = shot.height = 1024;
+  const once = figureRenderer(shot, M.cls.id, model);
+  if (!once) return;
+  once.draw({ yaw: -0.3, pitch: 0.12 });
+  const flat = document.createElement('canvas'); flat.width = flat.height = 1024;
+  const f = flat.getContext('2d'); f.drawImage(shot, 0, 0);
+  const d = f.getImageData(0, 0, 1024, 1024).data;
+  let l = 1024, r = 0, t = 1024, b = 0;
+  for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) if (d[(y * 1024 + x) * 4 + 3] > 8) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+  if (r <= l) return;
+  const side = Math.max(r - l, b - t) + 1, icon = document.createElement('canvas'); icon.width = icon.height = 128;
+  icon.getContext('2d').drawImage(flat, (l + r - side) / 2, (t + b - side) / 2, side, side, 0, 0, 128, 128);
+  const link = document.createElement('link'); link.rel = 'icon'; link.type = 'image/png'; link.href = icon.toDataURL('image/png'); document.head.append(link);
+})();
+
 function saveCard() {
   const S = M.share, c = document.createElement('canvas'); c.width = 1200; c.height = 675;
   const x = c.getContext('2d'), sans = 'system-ui, "Segoe UI", sans-serif', mono = 'Consolas, Menlo, monospace';
