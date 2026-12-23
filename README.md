@@ -79,8 +79,10 @@ Stop re-reading unchanged files. Read ranges instead of long files. Trim long co
 
 To keep it fair:
 
-- Quests compare a rate per 100 turns, so a quiet week is not progress.
-- Too few turns is "not enough data", not a win.
+- Quests compare a rate, so a quiet week is not progress.
+- You get the quest for the habit that takes up most of the context your agents send.
+- The target is 30% to 50% below where you started: further below the more your last four weeks went up and down, so passing by luck is harder.
+- The number so far stays hidden until a quarter of your normal week's turns are in. With less than half a week's turns the result is "not enough data", not a win.
 - Levels come from cleared quests and the days you check in, never from tokens used.
 - A cleared quest means the number went down. It does not prove the rule caused it.
 

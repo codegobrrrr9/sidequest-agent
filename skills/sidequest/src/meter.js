@@ -174,7 +174,7 @@ export function analyze(files, opts = {}) {
   let images = 0, imageTokens = 0, imageCtxTurns = 0;
   let attributedCtxTurns = 0;
   const seenPaths = new Set();
-  const rewrites = [];
+  const rewrites = [], rewriteAt = new Set();
   const inContext = new Map(); // file -> line ranges read since it last changed
   for (let ri = 0; ri < results.length; ri++) {
     const res = results[ri];
@@ -204,7 +204,7 @@ export function analyze(files, opts = {}) {
       const p = String(res.input.file_path);
       if (res.name === 'Write') {
         const content = String(res.input.content || '');
-        if (seenPaths.has(p) && lineCount(content) >= 150) rewrites.push({ file: p, lines: lineCount(content), tokens: Math.round(content.length / CHARS_PER_TOKEN) });
+        if (seenPaths.has(p) && lineCount(content) >= 150) rewriteAt.add(ri) && rewrites.push({ file: p, lines: lineCount(content), tokens: Math.round(content.length / CHARS_PER_TOKEN) });
       }
       seenPaths.add(p);
     }
@@ -298,31 +298,22 @@ export function analyze(files, opts = {}) {
   const filesTop = Object.entries(byFile).map(([file, v]) => ({ file, ...v })).sort((a, b) => b.ctxTurns - a.ctxTurns).slice(0, topN);
   const changeOne = findings[0] ? findings[0].fix : 'Nothing stands out. This session was already frugal.';
 
-  // How much of the context sent on every turn was avoidable: the part past 150K, plus long command outputs still in the part
-  // below it (as their share of the whole, so nothing is counted twice).
-  const longAfter = new Map(); // request index -> tokens of long outputs it produced
-  for (const x of results) if ((x.name === 'Bash' || x.name === 'PowerShell') && x.input.command && x.chars >= 8000) longAfter.set(x.reqIndex, (longAfter.get(x.reqIndex) || 0) + est(x.chars, 0));
-  let held = 0, next = 0, ctxPast = 0, ctxOutputs = 0;
-  for (const r of requests) {
-    while (next < resets.length && resets[next] <= r.index) { held = 0; next++; }
-    if (r.human || !r.ctx) continue;
-    const past = Math.max(0, r.ctx - 150000);
-    ctxPast += past; ctxOutputs += Math.min(held, r.ctx) * (r.ctx - past) / r.ctx;
-    held += longAfter.get(r.index) || 0;
-  }
-
   // Every file opened, by the Read tool or a shell command, and how many of those opens were wasted: lines mostly already in context and
   // unchanged, or all of a code file of 300+ lines. Also when code was last changed and when a check last ran.
-  let opens = 0, wastedOpens = 0, lastEdit = 0, lastCheck = 0;
-  const held2 = new Map(), forget = (f) => { held2.delete(f); held2.delete('s:' + f); };
+  let opens = 0, wastedOpens = 0, lastEdit = 0, lastCheck = 0, noise = 0;
+  const waste = results.map(() => ({ opens: 0, again: 0, whole: 0 })); let now = null;
+  const shown = new Map(), forget = (f) => { shown.delete(f); shown.delete('s:' + f); };
   const open = (side, file, start, end, known, whole) => {
-    const k = (side ? 's:' : '') + file, prior = held2.get(k) || [];
-    opens++;
-    if ((known && !isLive(file) && seenBefore(start, end, prior)) || whole) wastedOpens++;
-    if (known) { prior.push([start, end]); held2.set(k, prior); }
+    const k = (side ? 's:' : '') + file, prior = shown.get(k) || [];
+    const again = known && !isLive(file) && seenBefore(start, end, prior);
+    opens++; now.opens++;
+    if (again) now.again++; else if (whole) now.whole++;
+    if (again || whole) wastedOpens++;
+    if (known) { prior.push([start, end]); shown.set(k, prior); }
   };
   results.forEach((x, i) => {
-    if (compactAt.has(i)) held2.clear();
+    now = waste[i];
+    if (compactAt.has(i)) shown.clear();
     const f = x.input.file_path || x.input.notebook_path;
     if (f && !x.isError) {
       const file = absolute(String(f), x.dir);
@@ -334,10 +325,31 @@ export function analyze(files, opts = {}) {
     if ((x.name !== 'Bash' && x.name !== 'PowerShell') || !x.input.command) return;
     const did = shellFiles(x.input.command, x.dir);
     if (!x.isError) for (const o of did.opens) open(x.sidechain, o.file, o.start, o.end, o.known, did.only && o.start === 1 && o.end === Infinity && o.known && x.lines >= 300 && !isDoc(o.file));
-    if (did.lost) held2.clear();
+    if (did.lost) shown.clear();
     for (const e of did.edits) { forget(e); if (isCode(e, true)) lastEdit = Math.max(lastEdit, x.at); }
     if (ranCheck(x.input.command)) lastCheck = Math.max(lastCheck, x.at);
   });
+
+  // How much of the context sent on every turn was avoidable: the part past 150K, plus what each habit left in the part below it
+  // (as its share of the whole, so nothing counts against both). Text dropped by a compaction stops counting.
+  const KINDS = ['outputs', 'noise', 'again', 'whole', 'rewrites'], left = new Map(); // request index -> tokens per kind
+  const leave = (x, kind, tokens) => { const l = left.get(x.reqIndex) || {}; l[kind] = (l[kind] || 0) + tokens; left.set(x.reqIndex, l); };
+  results.forEach((x, i) => {
+    const tokens = est(x.chars, 0), w = waste[i];
+    if ((x.name === 'Bash' || x.name === 'PowerShell') && x.input.command && x.chars >= 8000) { leave(x, 'outputs', tokens); if (!w.opens) { leave(x, 'noise', tokens); noise++; } }
+    if (w.again) leave(x, 'again', tokens * w.again / w.opens);
+    if (w.whole) leave(x, 'whole', tokens);
+    if (rewriteAt.has(i)) leave(x, 'rewrites', est(String(x.input.content || '').length, 0));
+  });
+  let held = {}, next = 0, ctxPast = 0; const ctxOf = Object.fromEntries(KINDS.map(k => [k, 0]));
+  for (const r of requests) {
+    while (next < resets.length && resets[next] <= r.index) { held = {}; next++; }
+    if (r.human || !r.ctx) continue;
+    const past = Math.max(0, r.ctx - 150000);
+    ctxPast += past;
+    for (const k of KINDS) if (held[k]) ctxOf[k] += Math.min(held[k], r.ctx) * (r.ctx - past) / r.ctx;
+    for (const [k, n] of Object.entries(left.get(r.index) || {})) held[k] = (held[k] || 0) + n;
+  }
 
   const names = [...toolById.values()].map(x => x.name);
   const counts = {
@@ -353,7 +365,8 @@ export function analyze(files, opts = {}) {
     longTurns: longTurns.length,
     testRuns, opens, wastedOpens,
     mistakes: results.filter(x => x.isError && !x.excused).length,
-    ctx: tot.ctx, ctxPast, ctxOutputs: Math.round(ctxOutputs),
+    ctx: tot.ctx, ctxPast, ctxOutputs: Math.round(ctxOf.outputs), noise,
+    ctxNoise: Math.round(ctxOf.noise), ctxAgain: Math.round(ctxOf.again), ctxWhole: Math.round(ctxOf.whole), ctxRewrites: Math.round(ctxOf.rewrites),
   };
   const top = {
     rereads: rereads.slice(0, 3).map(x => basename(x.file)),

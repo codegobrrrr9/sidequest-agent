@@ -36,7 +36,7 @@ test('hand-worked Antigravity session counts', () => {
     [['run_command', { CommandLine: 'false' }, '', { exit_code: 1 }], ['read_file', { Path: '/none' }, 'no file', { status: 'ERROR' }]],
     [['invoke_subagent', {}], ['call_mcp_tool', { ServerName: 'paseo', ToolName: 'create_agent' }], ['call_mcp_tool', { ServerName: 'paseo', ToolName: 'list_agents' }]]]);
   assert.equal(s.turns, 4); assert.equal(s.humans, 1);
-  assert.deepEqual(s.counts, { toolCalls: 8, errors: 2, edits: 1, delegations: 2, redundantReads: 0, wholeReads: 1, bigOutputs: 1, rewrites: 0, longTurns: 1, testRuns: 1, opens: 1, wastedOpens: 1, mistakes: 2, ctx: 150040, ctxPast: 10, ctxOutputs: 20 });
+  assert.deepEqual(s.counts, { toolCalls: 8, errors: 2, edits: 1, delegations: 2, redundantReads: 0, wholeReads: 1, bigOutputs: 1, rewrites: 0, longTurns: 1, testRuns: 1, opens: 1, wastedOpens: 1, mistakes: 2, ctx: 150040, ctxPast: 10, ctxOutputs: 20, noise: 1, ctxNoise: 20, ctxAgain: 0, ctxWhole: 220, ctxRewrites: 0 });
 });
 test('Antigravity reads: 299 lines is not a whole read; ranges, edits, checkpoints and byte offsets', () => {
   const read = (a, r) => [['read_file', { Path: '/f.js', ...a }, r]];

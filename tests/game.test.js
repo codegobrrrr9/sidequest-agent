@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { QUESTS } from '../skills/sidequest/src/quests.js';
 import { totals, rates, statsFor, classFor, levelFor, MIN_TURNS } from '../skills/sidequest/src/character.js';
-import { advance, minTurnsFor } from '../skills/sidequest/src/quests.js';
+import { advance, needs, targetFor } from '../skills/sidequest/src/quests.js';
 import { NOW } from './helpers.js';
 
 const day = 86400000;
@@ -33,30 +33,54 @@ test('level comes from cleared quests and check-ins only', () => {
   assert.equal(levelFor({ quests: [{ status: 'cleared' }, { status: 'missed' }], checkins: ['2026-01-01'] }).xp, 110);
 });
 
+const chats = (n, at, turns, c) => Array.from({ length: n }, () => session(at, turns, c));
 function started() {
   const h = fresh();
-  const before = [session(NOW - day, 100, { redundantReads: 8 })];
+  const before = chats(10, NOW - 7 * day, 100, { redundantReads: 8 }); // a normal week: 1,000 turns in 10 chats
   step(h, before, NOW);
-  assert.deepEqual([h.quests[0].id, h.quests[0].baseline, h.quests[0].target, h.quests[0].minTurns], ['rereads', 8, 5.6, 63]);
+  const q = h.quests[0];
+  assert.deepEqual([q.id, q.baseline, q.target, q.showTurns, q.minTurns, q.minChats], ['rereads', 8, 5.6, 250, 500, 5]);
   return { h, before };
 }
-for (const [name, turns, repeats, want] of [['cleared', 100, 5, 'cleared'], ['missed', 100, 6, 'missed'], ['too quiet', 62, 0, 'nodata']]) {
+for (const [name, n, turns, repeats, want] of [['cleared', 5, 100, 5, 'cleared'], ['missed', 5, 100, 6, 'missed'], ['too quiet', 5, 99, 0, 'nodata'], ['only a few big chats', 4, 500, 0, 'nodata']]) {
   test('quest is ' + name, () => {
     const { h, before } = started();
-    step(h, [...before, session(NOW + day, turns, { redundantReads: repeats })], NOW + 8 * day);
+    step(h, [...before, ...chats(n, NOW + day, turns, { redundantReads: repeats })], NOW + 8 * day);
     assert.equal(h.quests[0].status, want);
   });
 }
+test('the number so far is hidden until there is enough to tell', () => {
+  const soFar = (n, turns) => { const { h, before } = started(); return step(h, [...before, ...chats(n, NOW + day, turns, { redundantReads: 1 })], NOW + 2 * day).view.soFar; };
+  assert.equal(soFar(5, 49), null);
+  assert.equal(soFar(4, 100), null);
+  assert.equal(soFar(5, 50), 2);
+});
 test('sessions from before the quest do not count towards it', () => {
   const { h, before } = started();
   step(h, before, NOW + 8 * day);
   assert.equal(h.quests[0].status, 'nodata');
 });
-test('a rare habit needs more turns, so zero events at 50 turns cannot clear it', () => {
-  assert.equal(minTurnsFor(0.6), 834);
-  const h = { ...fresh(), quests: [{ id: 'rewrites', startedAt: NOW, baseline: 0.6, target: 0.4, minTurns: 834, status: 'active' }] };
-  step(h, [session(NOW + day, 50)], NOW + 8 * day);
-  assert.equal(h.quests[0].status, 'nodata');
+test('needs: a rare habit needs more turns, light use has a floor, heavy use a cap on chats', () => {
+  assert.equal(needs(0.6, chats(1, NOW - day, 100), NOW).minTurns, 834);
+  assert.deepEqual(needs(10, chats(1, NOW - day, 100), NOW), { showTurns: 200, minTurns: 200, minChats: 5 });
+  assert.deepEqual(needs(10, chats(400, NOW - 14 * day, 100), NOW), { showTurns: 5000, minTurns: 10000, minChats: 20 });
+});
+test('target: 30% under a steady habit, further under a jumpy one, never past half', () => {
+  const q = QUESTS.find(x => x.id === 'rereads'), t = (...per) => targetFor(q, 10, per.map((n, w) => session(NOW - (w * 7 + 1) * day, 200, { redundantReads: 2 * n })), NOW);
+  assert.equal(t(10, 10, 10, 10), 7);
+  assert.equal(t(10), 7);
+  assert.equal(Math.round(t(7, 13, 10, 10) * 100) / 100, 6.33); // sd is sqrt(6)
+  assert.equal(t(0, 20, 0, 20), 5);
+});
+test('the quest is the habit that takes up most context, not the one furthest over its line', () => {
+  const h = fresh();
+  step(h, [session(NOW - day, 200, { redundantReads: 100, longTurns: 40, ctx: 1000, ctxPast: 300, ctxAgain: 20 })], NOW);
+  assert.equal(h.quests[0].id, 'long-sessions');
+});
+test('an active quest measured the old way is replaced, not judged', () => {
+  const h = { ...fresh(), quests: [{ id: 'big-outputs', startedAt: NOW - 9 * day, baseline: 9, target: 6, minTurns: 50, status: 'active' }] };
+  step(h, chats(10, NOW - 7 * day, 100, { redundantReads: 8 }), NOW);
+  assert.deepEqual(h.quests.map(q => [q.id, q.status]), [['rereads', 'active']]);
 });
 test('a cleared quest does not come back on the strength of old weeks', () => {
   const { h, before } = started();

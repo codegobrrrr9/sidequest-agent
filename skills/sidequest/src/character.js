@@ -1,5 +1,5 @@
 // Sums sessions into totals, then stats, class and level. Pure functions.
-const KEYS = ['toolCalls', 'errors', 'edits', 'delegations', 'redundantReads', 'wholeReads', 'bigOutputs', 'rewrites', 'longTurns', 'testRuns', 'ctx', 'ctxPast', 'ctxOutputs', 'opens', 'wastedOpens', 'mistakes'];
+const KEYS = ['toolCalls', 'errors', 'edits', 'delegations', 'redundantReads', 'wholeReads', 'bigOutputs', 'rewrites', 'longTurns', 'testRuns', 'ctx', 'ctxPast', 'ctxOutputs', 'opens', 'wastedOpens', 'mistakes', 'noise', 'ctxNoise', 'ctxAgain', 'ctxWhole', 'ctxRewrites'];
 export const MIN_TURNS = 50;
 export const BIG_SESSION = 50; // turns of its own, subagents' turns left out
 
@@ -24,6 +24,9 @@ export function rates(t) {
     bigOutputsPer100: per100(t.bigOutputs, t.turns),
     rewritesPer100: per100(t.rewrites, t.turns),
     longTurnPct: per100(t.longTurns, t.turns), // the long-sessions quest uses this
+    noisePer100: per100(t.noise, t.turns),
+    // what each habit takes up, as % of all context sent; quests are picked by these
+    noiseCost: per100(t.ctxNoise, t.ctx), againCost: per100(t.ctxAgain, t.ctx), wholeCost: per100(t.ctxWhole, t.ctx), rewriteCost: per100(t.ctxRewrites, t.ctx), pastCost: per100(t.ctxPast, t.ctx),
     wastedPct: t.opens ? (100 * t.wastedOpens) / t.opens : null,
     pastPct: t.ctx ? (100 * t.ctxPast) / t.ctx : null,
     outputsPct: t.ctx ? (100 * t.ctxOutputs) / t.ctx : null,

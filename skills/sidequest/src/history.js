@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 
 export const historyPath = (env = process.env) => join(env.SIDEQUEST_HOME || homedir(), '.sidequest-agent', 'history.json');
 const empty = () => ({ version: 1, quests: [], checkins: [] });
-const FIELDS = ['id', 'startedAt', 'baseline', 'target', 'minTurns', 'status', 'result', 'turns', 'endedAt'];
+const FIELDS = ['id', 'startedAt', 'baseline', 'target', 'minTurns', 'showTurns', 'minChats', 'v', 'status', 'result', 'turns', 'endedAt'];
 
 export function clean(h) {
   if (!h || !Array.isArray(h.quests) || !Array.isArray(h.checkins)) return empty();

@@ -13,7 +13,7 @@ export function build(sessions, history, { days = 30, now = Date.now() } = {}) {
   if (view) {
     const q = info(view.id);
     const names = q.files ? [...new Set(sessions.flatMap(s => s.top[q.files]))].slice(0, 3) : [];
-    quest = { title: q.title, unit: q.unit, rule: q.rule, baseline: view.baseline, target: view.target, soFar: view.soFar, turnsSoFar: view.turnsSoFar, daysLeft: view.daysLeft, minTurns: view.minTurns || MIN_TURNS, files: names };
+    quest = { title: q.title, unit: q.unit, rule: q.rule, baseline: view.baseline, target: view.target, soFar: view.soFar, turnsSoFar: view.turnsSoFar, daysLeft: view.daysLeft, chatsSoFar: view.chatsSoFar, minTurns: view.minTurns, showTurns: view.showTurns, minChats: view.minChats, files: names };
   }
   const log = history.quests.filter(q => q.status !== 'active').slice().reverse().map(q => ({ title: info(q.id)?.title || q.id, status: q.status, baseline: q.baseline, target: q.target, result: q.result ?? null, when: new Date(q.endedAt || q.startedAt).toLocaleDateString('en-CA'), isNew: q === finished }));
   const model = { days, cls: classFor(t, r, stats), level: levelFor(history), stats, quest, log, totals: { sessions: t.sessions, turns: t.turns, humans: t.humans, toolCalls: t.toolCalls, errors: t.errors, mistakes: t.mistakes, opens: t.opens, wastedOpens: t.wastedOpens, redundantReads: t.redundantReads, wholeReads: t.wholeReads, bigOutputs: t.bigOutputs, rewrites: t.rewrites, longTurns: t.longTurns, pastPct: Math.round(r.pastPct ?? 0), outputsPct: Math.round(r.outputsPct ?? 0), editSessions: t.editSessions, testedSessions: t.testedSessions, delegations: t.delegations, bigSessions: t.bigSessions, sharedSessions: t.sharedSessions }, minTurns: MIN_TURNS };
@@ -37,6 +37,6 @@ export function demo() {
   const sessions = [session(20, true), session(12, false), session(3, true, 5), session(1, true, 4)];
   const history = { version: 1, checkins: ['2026-01-05', '2026-01-12'], quests: [
     { id: 'big-outputs', startedAt: now - 15 * day, baseline: 3.1, target: 2.2, status: 'cleared', result: 1.4, endedAt: now - 8 * day },
-    { id: 'rereads', startedAt: now - 4 * day, baseline: 6.4, target: 4.5, minTurns: 79, status: 'active' }] };
+    { id: 'rereads', startedAt: now - 4 * day, baseline: 6.4, target: 4.5, minTurns: 200, showTurns: 200, minChats: 2, v: 2, status: 'active' }] };
   return { ...build(sessions, history, { now }), isDemo: true };
 }

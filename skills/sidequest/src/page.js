@@ -119,11 +119,13 @@ if (render) {
 const qs = box('Your quest');
 if (M.quest) {
   const q = M.quest;
-  qs.append(el('h3', null, q.title), el('p', null, q.daysLeft + (q.daysLeft === 1 ? ' day' : ' days') + ' left. Target: ' + q.target + ' or fewer (' + q.unit + '), over at least ' + q.minTurns + ' turns.'));
+  qs.append(el('h3', null, q.title), el('p', null, q.daysLeft + (q.daysLeft === 1 ? ' day' : ' days') + ' left. Target: ' + q.target + ' or fewer (' + q.unit + '). Judged when the days are up, if there are at least ' + q.minTurns.toLocaleString() + ' turns in ' + q.minChats + ' new chats.'));
   const nums = el('div', 'nums');
   const num = (v, l) => { const d = el('div', 'num'); d.append(el('b', null, v), el('span', null, l)); return d; };
-  nums.append(num(q.baseline, 'you started at'), num(q.target, 'target'), num(q.soFar === null ? '-' : q.soFar, q.turnsSoFar < q.minTurns ? 'so far (' + q.turnsSoFar + '/' + q.minTurns + ' turns)' : 'so far'));
-  qs.append(nums, el('p', null, 'Paste this into your CLAUDE.md (AGENTS.md for Antigravity):'), el('div', 'rule', q.rule));
+  nums.append(num(q.baseline, 'you started at'), num(q.target, 'target'), num(q.soFar === null ? '-' : q.soFar, q.soFar === null ? 'too early to tell' : 'so far'));
+  qs.append(nums);
+  if (q.soFar === null) qs.append(el('p', null, 'So far: ' + q.turnsSoFar.toLocaleString() + ' of ' + q.showTurns.toLocaleString() + ' turns and ' + q.chatsSoFar + ' of ' + q.minChats + ' new chats needed before the number means anything.'));
+  qs.append( el('p', null, 'Paste this into your CLAUDE.md (AGENTS.md for Antigravity):'), el('div', 'rule', q.rule));
   const copy = el('button', null, 'Copy rule');
   copy.onclick = () => framed ? window.parent.postMessage({ sidequestCopy: q.rule }, '*') : navigator.clipboard.writeText(q.rule).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select the text above'; });
   qs.append(copy);
