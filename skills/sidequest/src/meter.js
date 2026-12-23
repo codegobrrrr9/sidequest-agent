@@ -5,6 +5,8 @@ import { readdirSync, readFileSync, statSync, existsSync, realpathSync } from 'n
 import { join, basename, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { ranCheck, startedAgent, expectedFailure } from './checks.js';
+import { shellFiles, absolute, isDoc, isCode, isLive, seenBefore } from './files.js';
 
 // $ per million tokens: [input, cache write 5m, cache write 1h, cache read, output]
 export const PRICES = {
@@ -79,7 +81,6 @@ function isHuman(o) {
   const t = c.filter(b => b.type === 'text').map(b => b.text || '').join('');
   return t.length > 0 && !/^<(system-reminder|task-notification)/.test(t.trim());
 }
-const TEST_CMD = /\b(npm|pnpm|yarn|bun)\s+(run\s+)?test\b|\bpytest\b|\bjest\b|\bvitest\b|\bgo test\b|\bcargo test\b|node --test|\bphpunit\b|\brspec\b|\bmvn test\b|\bgradle test\b/;
 
 export function analyze(files, opts = {}) {
   const requests = []; // in order: {id, model, ts, usage, hasTool, text, tools:[names]}
@@ -87,6 +88,7 @@ export function analyze(files, opts = {}) {
   const toolById = new Map(); // tool_use_id -> {name, input, reqIndex}
   const results = []; // {name, input, chars, lines, images, reqIndex}
   const compactAt = new Set(); // results.length at each compaction: earlier reads are no longer in context
+  const resets = []; // requests.length at each compaction
   let unreadable = 0;
   const stamp = (o) => { if (!o.timestamp) return; if (!firstTs || o.timestamp < firstTs) firstTs = o.timestamp; if (!lastTs || o.timestamp > lastTs) lastTs = o.timestamp; };
   let humans = 0, sidechainOut = 0, sidechainCtx = 0, firstTs = null, lastTs = null, cwd = null, version = null, slug = null;
@@ -96,12 +98,12 @@ export function analyze(files, opts = {}) {
 
   for (const file of files) {
     let raw; try { raw = readFileSync(file, 'utf8'); } catch { unreadable++; continue; }
-    for (const line of raw.split('\n')) {
+    for (const line of opts.rows ? opts.rows(raw) : raw.split('\n')) {
       if (!line) continue;
-      let o; try { o = JSON.parse(line); } catch { continue; }
+      let o = line; if (typeof line === 'string') { try { o = JSON.parse(line); } catch { continue; } }
       if (o.cwd && !cwd) cwd = o.cwd;
       if (o.version && !version) version = o.version;
-      if (o.isCompactSummary || o.subtype === 'compact_boundary') compactAt.add(results.length);
+      if (o.isCompactSummary || o.subtype === 'compact_boundary') { compactAt.add(results.length); resets.push(requests.length); }
       if (o.type === 'assistant' && o.message) {
         const key = o.requestId || o.message.id || o.uuid;
         if (!byReq.has(key) && key && seen.has(key)) continue;
@@ -133,7 +135,9 @@ export function analyze(files, opts = {}) {
           stamp(o);
           const t = toolById.get(b.tool_use_id) || { name: 'unknown', input: {}, reqIndex: -1 };
           const text = contentText(b.content);
-          results.push({ name: t.name, input: t.input, chars: text.length, lines: lineCount(text), images: countImages(b.content), reqIndex: t.reqIndex, isError: !!b.is_error, sidechain: !!o.isSidechain });
+          results.push({ name: t.name, input: t.input, chars: text.length, lines: lineCount(text), images: countImages(b.content), reqIndex: t.reqIndex, isError: !!b.is_error, sidechain: !!o.isSidechain, at: Date.parse(o.timestamp) || 0, dir: o.cwd || null,
+            // not a mistake: you said no, or the command did its job by failing
+            excused: !!b.is_error && (t.name === 'AskUserQuestion' || /doesn't want to (proceed|take)|user (rejected|declined|denied)|interrupted by user/i.test(text.slice(0, 400)) || (t.name === 'Bash' && expectedFailure(t.input.command || '', text))) });
         }
       }
     }
@@ -225,8 +229,8 @@ export function analyze(files, opts = {}) {
   const rereads = Object.entries(readsByFile).map(([file, xs]) => { const again = xs.filter(x => x.repeat); return { file, reads: xs.length, repeats: again.length, wastedTokens: again.reduce((a, x) => a + x.tokens, 0), wastedCtxTurns: again.reduce((a, x) => a + x.ctxTurns, 0) }; })
     .filter(x => x.repeats > 0)
     .sort((a, b) => b.wastedCtxTurns - a.wastedCtxTurns);
-  const repeatedCmds = Object.entries(cmdCounts).filter(([, n]) => n >= 3).map(([cmd, n]) => ({ cmd: cmd.split('\n')[0].slice(0, 90), n, test: TEST_CMD.test(cmd) })).sort((a, b) => b.n - a.n);
-  const testRuns = Object.entries(cmdCounts).filter(([c]) => TEST_CMD.test(c)).reduce((a, [, n]) => a + n, 0);
+  const repeatedCmds = Object.entries(cmdCounts).filter(([, n]) => n >= 3).map(([cmd, n]) => ({ cmd: cmd.split('\n')[0].slice(0, 90), n, test: ranCheck(cmd) })).sort((a, b) => b.n - a.n);
+  const testRuns = Object.entries(cmdCounts).filter(([c]) => ranCheck(c)).reduce((a, [, n]) => a + n, 0);
 
   // narration: text-only turn not followed by a human message
   const narration = [];
@@ -294,18 +298,62 @@ export function analyze(files, opts = {}) {
   const filesTop = Object.entries(byFile).map(([file, v]) => ({ file, ...v })).sort((a, b) => b.ctxTurns - a.ctxTurns).slice(0, topN);
   const changeOne = findings[0] ? findings[0].fix : 'Nothing stands out. This session was already frugal.';
 
+  // How much of the context sent on every turn was avoidable: the part past 150K, plus long command outputs still in the part
+  // below it (as their share of the whole, so nothing is counted twice).
+  const longAfter = new Map(); // request index -> tokens of long outputs it produced
+  for (const x of results) if ((x.name === 'Bash' || x.name === 'PowerShell') && x.input.command && x.chars >= 8000) longAfter.set(x.reqIndex, (longAfter.get(x.reqIndex) || 0) + est(x.chars, 0));
+  let held = 0, next = 0, ctxPast = 0, ctxOutputs = 0;
+  for (const r of requests) {
+    while (next < resets.length && resets[next] <= r.index) { held = 0; next++; }
+    if (r.human || !r.ctx) continue;
+    const past = Math.max(0, r.ctx - 150000);
+    ctxPast += past; ctxOutputs += Math.min(held, r.ctx) * (r.ctx - past) / r.ctx;
+    held += longAfter.get(r.index) || 0;
+  }
+
+  // Every file opened, by the Read tool or a shell command, and how many of those opens were wasted: lines mostly already in context and
+  // unchanged, or all of a code file of 300+ lines. Also when code was last changed and when a check last ran.
+  let opens = 0, wastedOpens = 0, lastEdit = 0, lastCheck = 0;
+  const held2 = new Map(), forget = (f) => { held2.delete(f); held2.delete('s:' + f); };
+  const open = (side, file, start, end, known, whole) => {
+    const k = (side ? 's:' : '') + file, prior = held2.get(k) || [];
+    opens++;
+    if ((known && !isLive(file) && seenBefore(start, end, prior)) || whole) wastedOpens++;
+    if (known) { prior.push([start, end]); held2.set(k, prior); }
+  };
+  results.forEach((x, i) => {
+    if (compactAt.has(i)) held2.clear();
+    const f = x.input.file_path || x.input.notebook_path;
+    if (f && !x.isError) {
+      const file = absolute(String(f), x.dir);
+      if (x.name === 'Read') {
+        const start = Number(x.input.offset) || 1, end = x.input.limit ? start + Number(x.input.limit) - 1 : Infinity;
+        open(x.sidechain, file + (x.input.pages ? ' p' + x.input.pages : ''), start, end, true, !x.input.offset && !x.input.limit && x.lines >= 300 && !isDoc(file));
+      } else if (/^(Edit|Write|NotebookEdit)$/.test(x.name)) { forget(file); if (isCode(file)) lastEdit = Math.max(lastEdit, x.at); }
+    }
+    if ((x.name !== 'Bash' && x.name !== 'PowerShell') || !x.input.command) return;
+    const did = shellFiles(x.input.command, x.dir);
+    if (!x.isError) for (const o of did.opens) open(x.sidechain, o.file, o.start, o.end, o.known, did.only && o.start === 1 && o.end === Infinity && o.known && x.lines >= 300 && !isDoc(o.file));
+    if (did.lost) held2.clear();
+    for (const e of did.edits) { forget(e); if (isCode(e, true)) lastEdit = Math.max(lastEdit, x.at); }
+    if (ranCheck(x.input.command)) lastCheck = Math.max(lastCheck, x.at);
+  });
+
   const names = [...toolById.values()].map(x => x.name);
   const counts = {
     toolCalls: results.length,
     errors: results.filter(x => x.isError).length,
     edits: names.filter(n => n === 'Edit' || n === 'Write' || n === 'NotebookEdit').length,
-    delegations: names.filter(n => n === 'Agent' || n === 'Task').length,
+    delegations: names.filter(n => n === 'Agent' || n === 'Task' || /^mcp__.*paseo.*__create_agent$/.test(n)).length
+      + Object.entries(cmdCounts).filter(([c]) => startedAgent(c)).reduce((a, [, n]) => a + n, 0),
     redundantReads: rereads.reduce((a, x) => a + x.repeats, 0),
     wholeReads: wholeReads.length,
     bigOutputs: bigOutputs.length,
     rewrites: rewrites.length,
     longTurns: longTurns.length,
-    testRuns,
+    testRuns, opens, wastedOpens,
+    mistakes: results.filter(x => x.isError && !x.excused).length,
+    ctx: tot.ctx, ctxPast, ctxOutputs: Math.round(ctxOutputs),
   };
   const top = {
     rereads: rereads.slice(0, 3).map(x => basename(x.file)),
@@ -314,7 +362,7 @@ export function analyze(files, opts = {}) {
   };
 
   return {
-    counts, top, hours, unreadable,
+    counts, top, hours, unreadable, lastEdit, lastCheck,
     files: files.map(f => basename(f)), sessionIds: files.map(f => basename(f).replace('.jsonl', '')), project: cwd, version, slug,
     span: { first: firstTs, last: lastTs }, models,
     turns: N, humanMessages: humans,

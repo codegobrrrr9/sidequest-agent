@@ -1,20 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { QUESTS } from '../skills/sidequest/src/quests.js';
 import { totals, rates, statsFor, classFor, levelFor, MIN_TURNS } from '../skills/sidequest/src/character.js';
 import { advance, minTurnsFor } from '../skills/sidequest/src/quests.js';
 import { NOW } from './helpers.js';
 
 const day = 86400000;
-const session = (at, turns, c = {}) => ({ first: at, last: at, turns, humans: 10, hours: Object.assign(new Array(24).fill(0), { 12: 10 }), top: { rereads: [], wholeReads: [], rewrites: [] },
+const session = (at, turns, c = {}, lastEdit = 0, lastCheck = 0) => ({ lastEdit, lastCheck, first: at, last: at, turns, humans: 10, hours: Object.assign(new Array(24).fill(0), { 12: 10 }), top: { rereads: [], wholeReads: [], rewrites: [] },
   counts: { toolCalls: 100, errors: 0, edits: 0, delegations: 0, redundantReads: 0, wholeReads: 0, bigOutputs: 0, rewrites: 0, longTurns: 0, testRuns: 0, ...c } });
 const fresh = () => ({ version: 1, quests: [], checkins: [] });
 const step = (h, sessions, now) => { const t = totals(sessions); return advance(h, sessions, rates(t), t.turns, now); };
 
 test('stats match hand-worked values', () => {
-  const t = totals([session(NOW, 200, { toolCalls: 50, errors: 2, edits: 3, delegations: 1, redundantReads: 4, wholeReads: 2, bigOutputs: 6, longTurns: 20, testRuns: 1 }), session(NOW, 0, { edits: 1 })]);
+  const t = totals([session(NOW, 200, { toolCalls: 50, errors: 2, edits: 3, delegations: 1, redundantReads: 4, wholeReads: 2, bigOutputs: 6, longTurns: 20, testRuns: 1, ctx: 1000, ctxPast: 250, ctxOutputs: 100, opens: 20, wastedOpens: 6, mistakes: 2 }, 5, 5), session(NOW, 0, {}, 6, 5)]);
   const s = Object.fromEntries(statsFor(rates(t)).map(x => [x.id, x.value]));
-  // focus 100-10*(2+1); economy 100-10*3-0.5*10; precision 100-5*(2/150*100); rigor 1 of 2; delegation 20*(1/150*100)
-  assert.deepEqual(s, { focus: 70, economy: 65, precision: 93, rigor: 50, delegation: 13 });
+  // focus 100-6/20; economy 100-25-10; precision 100-5*(2/150*100); rigor 1 of 2; delegation 1 of 1 session of 50+ turns
+  assert.deepEqual(s, { focus: 70, economy: 65, precision: 93, rigor: 50, delegation: 100 });
 });
 test('too few turns means no class and no quest', () => {
   const t = totals([session(NOW, MIN_TURNS - 1, { redundantReads: 20 })]);
@@ -23,10 +24,10 @@ test('too few turns means no class and no quest', () => {
 });
 test('editing without tests makes a Risk Taker, but not from one or two sessions', () => {
   const cls = (sessions) => { const t = totals(sessions); return classFor(t, rates(t), statsFor(rates(t))).id; };
-  const untested = () => session(NOW, 100, { edits: 5 });
+  const untested = () => session(NOW, 100, {}, 9, 8);
   assert.equal(cls([untested(), untested(), untested()]), 'risktaker');
   assert.notEqual(cls([untested(), untested()]), 'risktaker');
-  assert.notEqual(cls([untested(), untested(), session(NOW, 100, { edits: 5, testRuns: 1 })]), 'risktaker');
+  assert.notEqual(cls([untested(), untested(), session(NOW, 100, {}, 9, 9)]), 'risktaker');
 });
 test('level comes from cleared quests and check-ins only', () => {
   assert.equal(levelFor({ quests: [{ status: 'cleared' }, { status: 'missed' }], checkins: ['2026-01-01'] }).xp, 110);
@@ -83,4 +84,22 @@ test('no held item sinks into the arm, body or head', async () => {
   const { figureModel } = await import('../skills/sidequest/src/figure.js');
   const { clipping } = await import('./clip.js');
   for (const id of ['apprentice', 'adventurer', 'sniper', 'guardian', 'commander', 'hoarder', 'nightowl', 'risktaker']) assert.equal(clipping(figureModel(id)), 0, id);
+});
+
+test('delegation: short sessions, subagent turns and agent-started sessions are left out; none is n/a', () => {
+  const d = (...ss) => statsFor(rates(totals(ss))).find(x => x.id === 'delegation').value;
+  assert.equal(d(session(NOW, 50, { delegations: 1 }), session(NOW, 50), session(NOW, 49), { ...session(NOW, 90), byAgent: true }, { ...session(NOW, 90), own: 20 }), 50);
+  assert.equal(d(session(NOW, 49, { delegations: 3 })), null);
+});
+
+test('economy: nothing logged is n/a, and does not make a Hoarder', () => {
+  const t = totals([session(NOW, 200, { errors: 50, edits: 0 })]), r = rates(t), s = statsFor(r);
+  assert.equal(s.find(x => x.id === 'economy').value, null);
+  assert.equal(classFor(t, r, s).id, 'adventurer');
+});
+
+test('every quest measures something that exists', () => {
+  const r = rates(totals([session(NOW, 100, { longTurns: 40 })]));
+  for (const q of QUESTS) assert.equal(typeof r[q.metric], 'number', q.id);
+  assert.equal(r.longTurnPct, 40);
 });

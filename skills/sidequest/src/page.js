@@ -79,6 +79,7 @@ const CLIENT = `
 const M = JSON.parse(document.getElementById('data').textContent);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const app = document.getElementById('app');
+const framed = window.parent !== window; // inside Paseo: a sealed frame with no clipboard or downloads
 const panel = el('aside', 'panel'); panel.tabIndex = 0; panel.setAttribute('aria-label', 'Quest, stats, quest log and receipts');
 const box = (title) => { const s = el('section'); if (title) s.append(el('h2', null, title)); panel.append(s); return s; };
 
@@ -122,9 +123,9 @@ if (M.quest) {
   const nums = el('div', 'nums');
   const num = (v, l) => { const d = el('div', 'num'); d.append(el('b', null, v), el('span', null, l)); return d; };
   nums.append(num(q.baseline, 'you started at'), num(q.target, 'target'), num(q.soFar === null ? '-' : q.soFar, q.turnsSoFar < q.minTurns ? 'so far (' + q.turnsSoFar + '/' + q.minTurns + ' turns)' : 'so far'));
-  qs.append(nums, el('p', null, 'Paste this into your CLAUDE.md:'), el('div', 'rule', q.rule));
+  qs.append(nums, el('p', null, 'Paste this into your CLAUDE.md (AGENTS.md for Antigravity):'), el('div', 'rule', q.rule));
   const copy = el('button', null, 'Copy rule');
-  copy.onclick = () => navigator.clipboard.writeText(q.rule).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select the text above'; });
+  copy.onclick = () => framed ? window.parent.postMessage({ sidequestCopy: q.rule }, '*') : navigator.clipboard.writeText(q.rule).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select the text above'; });
   qs.append(copy);
   qs.append(el('p', null, 'Or tell your agent: "add my sidequest rule".'));
   if (q.files.length) qs.append(el('p', null, 'Where it happened: ' + q.files.join(', ')));
@@ -135,7 +136,7 @@ for (const s of M.stats) {
   const row = el('div', 'stat'), bar = el('div', 'bar'), i = el('i'); i.style.width = (s.value ?? 0) + '%'; bar.append(i);
   row.append(el('span', null, s.name), bar, el('b', null, s.value === null ? 'n/a' : s.value)); st.append(row);
 }
-const share = el('button', null, 'Save share card'); share.style.marginTop = '10px'; share.onclick = saveCard; st.append(share);
+const share = el('button', null, 'Save share card'); share.style.marginTop = '10px'; share.onclick = saveCard; if (!framed) st.append(share);
 
 const lg = box('Quest log');
 if (!M.log.length) lg.append(el('p', null, 'Finished quests show up here. Run this again after the quest ends.'));
@@ -150,8 +151,8 @@ const rc = box(), d = el('details'); d.append(el('summary', null, 'The receipts'
 const tbl = el('table');
 const tr = (a, b) => { const r = el('tr'); r.append(el('td', null, a), el('td', null, b)); tbl.append(r); };
 const T = M.totals;
-tr('Sessions / turns', T.sessions + ' / ' + T.turns); tr('Tool calls / failed', T.toolCalls + ' / ' + T.errors); tr('Repeat reads', T.redundantReads); tr('Whole reads of 300+ lines', T.wholeReads);
-tr('Command outputs over 8K characters', T.bigOutputs); tr('Large rewrites', T.rewrites); tr('Turns past 150K context', T.longTurns); tr('Editing sessions that ran tests', T.testedSessions + ' of ' + T.editSessions); tr('Subagents started', T.delegations);
+tr('Sessions / turns', T.sessions + ' / ' + T.turns); tr('Actions / failed / of those, mistakes', T.toolCalls + ' / ' + T.errors + ' / ' + T.mistakes); tr('Files opened / wasted', T.opens + ' / ' + T.wastedOpens); tr('Repeat reads', T.redundantReads); tr('Whole reads of 300+ lines', T.wholeReads);
+tr('Command outputs over 8K characters', T.bigOutputs); tr('Large rewrites', T.rewrites); tr('Turns past 150K context', T.longTurns); tr('Context past 150K / from long outputs', T.pastPct + '% / ' + T.outputsPct + '%'); tr('Sessions that changed code / checked it afterwards', T.editSessions + ' / ' + T.testedSessions); tr('Agents started', T.delegations); tr('Bigger sessions that handed work off', T.sharedSessions + ' of ' + T.bigSessions);
 for (const s of M.stats) tr(s.name + ' = ' + s.formula, s.value === null ? 'n/a' : s.value);
 d.append(tbl); rc.append(d);
 

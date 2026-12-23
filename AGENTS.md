@@ -6,7 +6,7 @@ Claude Code: `/plugin marketplace add codegobrrrr9/sidequest-agent` then `/plugi
 # Engineering rules
 
 ## What this is
-Reads Claude Code session logs on your machine, turns the habits into a character, sets one quest at a time and checks it later. Output is one self-contained HTML file.
+Reads Claude Code and Antigravity session logs (and Paseo's agent records, only to see which sessions another agent started) on your machine, turns the habits into a character, sets one quest at a time and checks it later. Output is one self-contained HTML file.
 
 ## Rules
 1. Nothing leaves the machine. No network code anywhere; the page has a CSP that blocks every request (`tests/repo.test.js`).

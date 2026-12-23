@@ -33,6 +33,18 @@ In Claude Code:
 
 Or copy the folder `skills/sidequest/` to `~/.claude/skills/sidequest/`. Then type `/sidequest`. The agent tells you your class and quest, and offers to add the quest's rule to your `CLAUDE.md`. It only does so if you say yes.
 
+## With Paseo
+
+Sidequest also reads agents run in [Paseo](https://paseo.sh):
+
+- Claude agents and Antigravity agents are both counted, with the same rules.
+- Prompts one Paseo agent sends another are not counted as your messages.
+- The quest's rule goes into `CLAUDE.md`, and into `AGENTS.md` if you use Antigravity.
+
+Copy `skills/sidequest/` to `~/.claude/skills/` and `~/.gemini/config/skills/`, then type `/sidequest` in an agent.
+
+To get the animated character inside Paseo, turn on plugins in Settings > Plugins, then run `paseo plugin install <this folder>/paseo-plugin`. It adds Sidequest to the sidebar and uses the copy in your skills folder.
+
 ## What you get
 
 - **A character** that idles, blinks, watches your cursor and jumps when you tap it. Drag to turn it, or switch the slow spin off.
@@ -40,15 +52,23 @@ Or copy the folder `skills/sidequest/` to `~/.claude/skills/sidequest/`. Then ty
 - **One quest at a time**, lasting a week.
 - **A share card** (PNG) with your class, level, stats and counts. No prompts, code, file names or project names.
 
+## Stats
+
+- Focus is the share of file opens, by the Read tool or `cat`, `sed -n`, `head` and `tail`, that were not wasted.
+- Precision leaves out failing tests, searches with no match and things you declined.
+- Rigor looks only at sessions that changed code, and the check must come after the last change.
+- Economy is 100 minus the share of all context sent that was past 150K in a chat, minus the share that was long command outputs (estimated).
+- Delegation is the share of your sessions of 50 or more turns that handed work to another agent: a subagent, a Paseo agent, or one started from the shell (`paseo run`, `claude -p`, `agy -p`). Sessions another Paseo agent started are left out.
+
 ## Classes
 
 | Class | How you get it (first match wins) |
 |---|---|
 | Apprentice | Fewer than 50 turns logged |
 | Night Owl | 40% or more of your messages sent between 10 pm and 5 am |
-| Risk Taker | Three or more sessions with edits, and 20% or fewer of them ran tests |
+| Risk Taker | Three or more sessions that changed code, and 20% or fewer of them checked it afterwards |
 | Sniper | Focus and Precision both 75 or higher |
-| Guardian | 70% or more of editing sessions ran tests |
+| Guardian | 70% or more of sessions that changed code checked it afterwards |
 | Commander | Delegation 60 or higher |
 | Hoarder | Focus or Economy under 40 |
 | Adventurer | None of the above |
@@ -74,9 +94,9 @@ Tests plant marker strings in fake logs and fail if they reach the share data, t
 
 ## Limits
 
-- **Claude Code only.**
-- Only common test commands are recognised (`npm test`, `pytest`, `go test`, `cargo test` and similar). If you test another way, Rigor will be too low and you may be called a Risk Taker unfairly.
-- A file changed by a shell command still counts as unchanged, so reading it again counts as a repeat.
+- Claude Code and Antigravity (`~/.gemini/antigravity-cli`) only. Other agents Paseo can run are not counted.
+- Tests and checks are recognised by common commands (`npm test`, `pytest`, `python -m unittest`, `node --test`, `tsc`, `cargo test` and similar) and by script names with test, check or verify in them (`check.sh`, `healthcheck.py`). If you test another way, Rigor will be too low and you may be called a Risk Taker unfairly. It counts that a check ran, not that it passed.
+- Focus notices most files changed by a shell command, but not all of them. The "Read it once" quest does not, so reading such a file again counts there as a repeat.
 - Claude Code removes old logs over time, so only what is still on disk is counted.
 - The plugin install commands above have not been tried end to end yet.
 - **Not measured:** whether the quests improve anyone's work, or whether the classes mean anything beyond the ratios behind them.
