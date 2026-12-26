@@ -1,7 +1,7 @@
 // Did this shell command run tests or a check? Only what is executed counts: opening, searching or writing a test file does not.
 
 const READERS = /^(cat|sed|grep|egrep|rg|ugrep|awk|head|tail|less|wc|ls|find|diff|echo|printf|git|gh|cp|mv|rm|touch|chmod|pgrep|pkill|kill|which)$/;
-const PREFIX = /^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)|do|then|else|if|while|until|!|\{|time|nohup|exec|command|env|npx|bunx|uvx|sudo|timeout(?:\s+-\S+)*\s+\S+|(?:pnpm|npm|yarn)\s+exec|(?:uv|poetry|pipx)\s+run|--?[\w-]+(?:=\S*)?)\s+/;
+const PREFIX = /^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)|do|then|else|if|while|until|!|\{|time|nohup|exec|command|env|npx|bunx|uvx|sudo|timeout(?:\s+-\S+)*\s+\S+|(?:pnpm|npm|yarn)\s+exec|(?:uv|poetry|pipx)\s+run|bundle\s+exec|coverage\s+run|--?[\w-]+(?:=\S*)?)\s+/;
 // A script counts by its name: test_x.py, check.sh, x.test.ts, healthcheck.py, verify-build.sh. testbed.py does not.
 const NAME = /(?:^|[._-])(?:tests?|checks?|verify)(?:[._-]|$)|(?:tests?|checks?|verify)\.\w+$/i;
 const TAKES_VALUE = /^(--import|--require|-r|--loader|--experimental-loader|--env-file|-W|-X)$/;
@@ -21,7 +21,8 @@ export function pieces(cmd, pipes = false) {
   return out.map(s => s.trim()).filter(Boolean);
 }
 export const bare = (w) => (w || '').replace(/^["']|["']$/g, '');
-export const base = (w) => bare(w).split('/').pop();
+// either slash, and without the Windows ending: .venv\Scripts\python.exe is python
+export const base = (w) => bare(w).split(/[\\/]/).pop().replace(/\.(exe|cmd|bat)$/i, '');
 
 export const wordsOf = (piece) => { let s = piece; for (let m; (m = s.match(PREFIX)); ) s = s.slice(m[0].length); return s.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) || []; };
 
@@ -37,7 +38,7 @@ function ranScript(words) {
 function pieceRuns(piece, depth) {
   const words = wordsOf(piece), cmd = base(words[0]), args = words.slice(1), rest = args.join(' ');
   if (!cmd || READERS.test(cmd) || /(^|\s)(--help|-h|--version)(\s|$)/.test(rest)) return false;
-  if (/^(bash|sh|zsh|ssh|docker|podman|su|xargs)$/.test(cmd) || (bare(words[0]).includes('/') && /\.sh$/.test(cmd))) { // things that run a command handed to them
+  if (/^(bash|sh|zsh|ssh|docker|podman|su|xargs|powershell|pwsh|cmd)$/i.test(cmd) || (/[\\/]/.test(bare(words[0])) && /\.sh$/.test(cmd))) { // things that run a command handed to them
     if (depth < 3 && args.some(a => /^["'].*\s/s.test(a) && ranCheck(bare(a), depth + 1))) return true;
     const inner = /^(docker|podman)$/.test(cmd) && rest.match(/\b((?:npm|pnpm|yarn|python3?|node|go|cargo)\s.*|pytest(?:\s.*)?)$/s);
     if (inner) return depth < 3 && pieceRuns(inner[1], depth + 1);
@@ -48,9 +49,11 @@ function pieceRuns(piece, depth) {
   if (/^(go|deno|mvn|gradle|gradlew|dotnet|swift|playwright|make)$/.test(cmd)) return /(^|\s)(test|check|verify)(\s|$)/.test(rest);
   if (cmd === 'cargo') return /^(\+\S+\s+)?(test|nextest|check)(\s|$)/.test(rest);
   if (cmd === 'node' && /(^|\s)--test(\s|$)/.test(rest)) return true;
-  if (/^python[\d.]*$/.test(cmd) && /(^|\s)-m\s+(pytest|unittest)(\s|$)/.test(rest)) return true;
-  if (/^(node|tsx|ts-node|python[\d.]*)$/.test(cmd)) return ranScript(args);
-  return words[0].includes('/') && ranScript(words);
+  if (/^(python[\d.]*|py)$/.test(cmd) && /(^|\s)-m\s+(pytest|unittest)(\s|$)/.test(rest)) return true;
+  // the runner kept in a variable: & $node --test, "$PY" -m pytest
+  if (cmd.startsWith('$') && /(^|\s)(--test|-m\s+(pytest|unittest))(\s|$)/.test(rest)) return true;
+  if (/^(node|tsx|ts-node|python[\d.]*|py)$/.test(cmd)) return ranScript(args);
+  return /[\\/]/.test(words[0]) && ranScript(words);
 }
 
 // The body of a here-document is text being written or fed in, not commands.

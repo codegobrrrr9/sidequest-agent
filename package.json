@@ -1,6 +1,6 @@
 {
   "name": "sidequest-agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn your Claude Code habits into a character you level up: one quest at a time, checked against your own logs. Local, zero dependencies.",
   "type": "module",
   "bin": { "sidequest-agent": "./skills/sidequest/bin/sidequest.js" },

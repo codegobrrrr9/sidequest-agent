@@ -137,7 +137,7 @@ export function analyze(files, opts = {}) {
           const text = contentText(b.content);
           results.push({ name: t.name, input: t.input, chars: text.length, lines: lineCount(text), images: countImages(b.content), reqIndex: t.reqIndex, isError: !!b.is_error, sidechain: !!o.isSidechain, at: Date.parse(o.timestamp) || 0, dir: o.cwd || null,
             // not a mistake: you said no, or the command did its job by failing
-            excused: !!b.is_error && (t.name === 'AskUserQuestion' || /doesn't want to (proceed|take)|user (rejected|declined|denied)|interrupted by user/i.test(text.slice(0, 400)) || (t.name === 'Bash' && expectedFailure(t.input.command || '', text))) });
+            excused: !!b.is_error && (t.name === 'AskUserQuestion' || /doesn't want to (proceed|take)|user (rejected|declined|denied)|interrupted by user/i.test(text.slice(0, 400)) || ((t.name === 'Bash' || t.name === 'PowerShell') && expectedFailure(t.input.command || '', text))) });
         }
       }
     }

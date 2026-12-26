@@ -43,7 +43,15 @@ Sidequest also reads agents run in [Paseo](https://paseo.sh):
 
 Copy `skills/sidequest/` to `~/.claude/skills/` and `~/.gemini/config/skills/`, then type `/sidequest` in an agent.
 
-To get the animated character inside Paseo, turn on plugins in Settings > Plugins, then run `paseo plugin install <this folder>/paseo-plugin`. It adds Sidequest to the sidebar and uses the copy in your skills folder.
+## Version 0.1
+
+Version 0.2 scores differently. To keep the old scoring, run the tagged version:
+
+```
+npx --allow-git=all github:codegobrrrr9/sidequest-agent#v0.1.0
+```
+
+Each version keeps its own quest history. 0.2 copies your 0.1 levels and quest log the first time it runs and never changes the 0.1 file. After that the two do not sync.
 
 ## What you get
 
@@ -81,7 +89,7 @@ To keep it fair:
 
 - Quests compare a rate, so a quiet week is not progress.
 - You get the quest for the habit that takes up most of the context your agents send.
-- The target is 30% to 50% below where you started: further below the more your last four weeks went up and down, so passing by luck is harder.
+- The target is 30% to 50% below where you started: further below the more your last four weeks went up and down. How often a quest is cleared by luck is not measured here.
 - The number so far stays hidden until a quarter of your normal week's turns are in. With less than half a week's turns the result is "not enough data", not a win.
 - Levels come from cleared quests and the days you check in, never from tokens used.
 - A cleared quest means the number went down. It does not prove the rule caused it.
@@ -89,7 +97,7 @@ To keep it fair:
 ## Privacy
 
 - The report is built and stays on your machine. It can show a few file names so the quest is useful.
-- `~/.sidequest-agent/history.json` holds quest numbers and check-in dates only.
+- `~/.sidequest-agent/history-v2.json` holds quest numbers and check-in dates only.
 - The terminal output, which is all an agent sees, has your class, level, quest, rule and the report's location.
 
 Tests plant marker strings in fake logs and fail if they reach the share data, the history or the terminal output.

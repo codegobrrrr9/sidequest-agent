@@ -13,3 +13,6 @@ for (const c of NO) test('did not: ' + JSON.stringify(c), () => assert.equal(ran
 
 for (const c of ['cd a && timeout 300 claude --model opus -p "x"', 'paseo run "do it"', 'agy -p "x"']) test('started an agent: ' + c, () => assert.equal(startedAgent(c), true));
 for (const c of ['cat ~/bin/claude', 'claude -p --help', 'claude mcp list', 'paseo ls', 'echo "claude -p x"', 'cat > a <<E\nclaude -p x\nE', 'mkdir -p x']) test('did not start one: ' + JSON.stringify(c), () => assert.equal(startedAgent(c), false));
+
+for (const c of ['bundle exec rspec', 'coverage run -m pytest', '.venv/Scripts/python.exe -m pytest', String.raw`.\.venv\Scripts\pytest.exe`, 'py -m unittest', 'npm.cmd test', 'powershell -NoProfile -Command "node --test"', 'pwsh -c "npm test"', 'cmd /c "npm test"', '& $node --test', '"$PY" -m pytest -q']) test('ran a check on Windows or through a wrapper: ' + c, () => assert.equal(ranCheck(c), true));
+for (const c of ['bundle exec rails s', 'coverage report', 'powershell -Command "Get-Content test.js"', 'echo "$node --test"', 'npm.cmd install vitest']) test('still not a check: ' + c, () => assert.equal(ranCheck(c), false));

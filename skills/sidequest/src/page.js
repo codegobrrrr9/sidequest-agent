@@ -67,7 +67,7 @@ button:hover{filter:brightness(1.05)}
 .toggle[aria-checked=true] .knob{background:var(--violet)}.toggle[aria-checked=true] .knob::after{transform:translateX(12px)}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--violet);outline-offset:3px}
 .log{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:.92rem}.log:first-of-type{border-top:0}
-.cleared{color:var(--green)}.missed{color:var(--red)}.nodata{color:var(--muted)}
+.cleared{color:var(--green)}.missed{color:var(--red)}.nodata,.replaced{color:var(--muted)}
 summary{cursor:pointer;font:700 11px var(--mono);letter-spacing:2.5px;text-transform:uppercase;color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px}td{padding:6px 0;border-top:1px solid var(--line);vertical-align:top;color:var(--muted)}td:last-child{text-align:right;color:var(--fg);padding-left:12px;white-space:nowrap}
 .note{font-size:.78rem;margin-top:16px}
@@ -79,7 +79,6 @@ const CLIENT = `
 const M = JSON.parse(document.getElementById('data').textContent);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const app = document.getElementById('app');
-const framed = window.parent !== window; // inside Paseo: a sealed frame with no clipboard or downloads
 const panel = el('aside', 'panel'); panel.tabIndex = 0; panel.setAttribute('aria-label', 'Quest, stats, quest log and receipts');
 const box = (title) => { const s = el('section'); if (title) s.append(el('h2', null, title)); panel.append(s); return s; };
 
@@ -127,7 +126,7 @@ if (M.quest) {
   if (q.soFar === null) qs.append(el('p', null, 'So far: ' + q.turnsSoFar.toLocaleString() + ' of ' + q.showTurns.toLocaleString() + ' turns and ' + q.chatsSoFar + ' of ' + q.minChats + ' new chats needed before the number means anything.'));
   qs.append( el('p', null, 'Paste this into your CLAUDE.md (AGENTS.md for Antigravity):'), el('div', 'rule', q.rule));
   const copy = el('button', null, 'Copy rule');
-  copy.onclick = () => framed ? window.parent.postMessage({ sidequestCopy: q.rule }, '*') : navigator.clipboard.writeText(q.rule).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select the text above'; });
+  copy.onclick = () => navigator.clipboard.writeText(q.rule).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select the text above'; });
   qs.append(copy);
   qs.append(el('p', null, 'Or tell your agent: "add my sidequest rule".'));
   if (q.files.length) qs.append(el('p', null, 'Where it happened: ' + q.files.join(', ')));
@@ -138,11 +137,11 @@ for (const s of M.stats) {
   const row = el('div', 'stat'), bar = el('div', 'bar'), i = el('i'); i.style.width = (s.value ?? 0) + '%'; bar.append(i);
   row.append(el('span', null, s.name), bar, el('b', null, s.value === null ? 'n/a' : s.value)); st.append(row);
 }
-const share = el('button', null, 'Save share card'); share.style.marginTop = '10px'; share.onclick = saveCard; if (!framed) st.append(share);
+const share = el('button', null, 'Save share card'); share.style.marginTop = '10px'; share.onclick = saveCard; st.append(share);
 
 const lg = box('Quest log');
 if (!M.log.length) lg.append(el('p', null, 'Finished quests show up here. Run this again after the quest ends.'));
-const WORD = { cleared: 'Cleared', missed: 'Not cleared', nodata: 'Not enough data' };
+const WORD = { cleared: 'Cleared', missed: 'Not cleared', nodata: 'Not enough data', replaced: 'Replaced: quests are measured differently now' };
 for (const q of M.log) {
   const row = el('div', 'log');
   row.append(el('span', null, q.title + (q.isNew ? '  (new)' : '')), el('span', q.status, WORD[q.status] + (q.result === null ? '' : ': ' + q.baseline + ' to ' + q.result)));

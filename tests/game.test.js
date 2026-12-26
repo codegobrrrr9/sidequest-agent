@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { QUESTS } from '../skills/sidequest/src/quests.js';
 import { totals, rates, statsFor, classFor, levelFor, MIN_TURNS } from '../skills/sidequest/src/character.js';
 import { advance, needs, targetFor } from '../skills/sidequest/src/quests.js';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { historyPath, load, save } from '../skills/sidequest/src/history.js';
 import { NOW } from './helpers.js';
 
 const day = 86400000;
@@ -80,7 +84,7 @@ test('the quest is the habit that takes up most context, not the one furthest ov
 test('an active quest measured the old way is replaced, not judged', () => {
   const h = { ...fresh(), quests: [{ id: 'big-outputs', startedAt: NOW - 9 * day, baseline: 9, target: 6, minTurns: 50, status: 'active' }] };
   step(h, chats(10, NOW - 7 * day, 100, { redundantReads: 8 }), NOW);
-  assert.deepEqual(h.quests.map(q => [q.id, q.status]), [['rereads', 'active']]);
+  assert.deepEqual(h.quests.map(q => [q.id, q.status]), [['big-outputs', 'replaced'], ['rereads', 'active']]);
 });
 test('a cleared quest does not come back on the strength of old weeks', () => {
   const { h, before } = started();
@@ -126,4 +130,17 @@ test('every quest measures something that exists', () => {
   const r = rates(totals([session(NOW, 100, { longTurns: 40 })]));
   for (const q of QUESTS) assert.equal(typeof r[q.metric], 'number', q.id);
   assert.equal(r.longTurnPct, 40);
+});
+
+test('the history of version 0.1 is carried over and left untouched', () => {
+  const env = { SIDEQUEST_HOME: mkdtempSync(join(tmpdir(), 'sq-old-')) };
+  const old = join(env.SIDEQUEST_HOME, '.sidequest-agent', 'history.json');
+  const text = JSON.stringify({ version: 1, quests: [{ id: 'long-sessions', startedAt: NOW, baseline: 70, target: 49, status: 'active' }], checkins: ['2026-01-01'] });
+  mkdirSync(dirname(old), { recursive: true }); writeFileSync(old, text);
+  const h = load(historyPath(env));
+  assert.deepEqual([h.checkins, h.quests[0].id], [['2026-01-01'], 'long-sessions']);
+  step(h, chats(10, NOW - 7 * day, 100, { redundantReads: 8 }), NOW);
+  save(historyPath(env), h);
+  assert.equal(readFileSync(old, 'utf8'), text);
+  assert.equal(load(historyPath(env)).quests[0].status, 'replaced');
 });

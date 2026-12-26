@@ -1,6 +1,0 @@
-{
-  "id": "sidequest",
-  "name": "Sidequest",
-  "description": "Your agent habits as an animated 3D character with one quest at a time. Runs locally.",
-  "requirements": { "paseo": ">=0.22.3" }
-}

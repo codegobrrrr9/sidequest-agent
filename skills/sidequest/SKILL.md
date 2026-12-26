@@ -4,7 +4,7 @@ description: Shows the user's Claude Code and Antigravity habits (including agen
 license: MIT
 metadata:
   author: codegobrrrr9
-  version: "0.1.0"
+  version: "0.2.0"
   homepage: https://github.com/codegobrrrr9/sidequest-agent
 ---
 
@@ -17,7 +17,7 @@ Options: `--days 90` for a longer window, `--demo` for made-up data, `--no-open`
 It can take over a minute with a lot of logs: allow 5 minutes before giving up.
 In Paseo the report opens on the computer that runs the agent. If the user is on another device, tell them the report's path.
 
-Do not open or read the session logs, the report HTML or history.json. Everything you need is in the printed output.
+Do not open or read the session logs, the report HTML or the history files. Everything you need is in the printed output.
 
 ## Tell the user
 

@@ -10,7 +10,7 @@ Reads Claude Code and Antigravity session logs (and Paseo's agent records, only 
 
 ## Rules
 1. Nothing leaves the machine. No network code anywhere; the page has a CSP that blocks every request (`tests/repo.test.js`).
-2. Anything shareable (the card, the demo, `history.json`) is built from an allow-list: class, level, stats, counts. Never prompts, code, paths, project names or commands (`tests/privacy.test.js`).
+2. Anything shareable (the card, the demo, the history file) is built from an allow-list: class, level, stats, counts. Never prompts, code, paths, project names or commands (`tests/privacy.test.js`).
 3. File names appear only in the local report, and the report says so.
 4. Quests compare rates, never totals. Too few turns is "not enough data", never cleared or missed.
 5. Levels come from quests cleared and check-in days, never from tokens used.

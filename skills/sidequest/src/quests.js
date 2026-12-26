@@ -29,7 +29,7 @@ export function targetFor(q, baseline, sessions, now) {
 
 // A quest that ran before is measured only on sessions since it last started, so old habits cannot return as a new baseline.
 function ratesFor(q, sessions, history, r) {
-  const last = Math.max(0, ...history.quests.filter(x => x.id === q.id).map(x => x.startedAt));
+  const last = Math.max(0, ...history.quests.filter(x => x.id === q.id && x.status !== 'replaced').map(x => x.startedAt));
   if (!last) return r;
   const t = totals(sessions.filter(s => s.first >= last));
   return t.turns >= MIN_TURNS ? rates(t) : null;
@@ -52,7 +52,7 @@ export function advance(history, sessions, r, turns, now = Date.now()) {
   if (!history.checkins.includes(today)) history.checkins.push(today);
   let active = history.quests.find(q => q.status === 'active');
   let view = null, finished = null;
-  if (active && active.v !== VERSION && QUESTS.some(q => q.id === active.id)) { history.quests = history.quests.filter(q => q !== active); active = null; }
+  if (active && active.v !== VERSION && QUESTS.some(q => q.id === active.id)) { active.status = 'replaced'; active.endedAt = now; active = null; }
   if (active && !QUESTS.some(q => q.id === active.id)) { active.status = 'nodata'; active = null; }
   if (active) {
     const p = progress(active, sessions);

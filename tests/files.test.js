@@ -64,3 +64,37 @@ test('a check counts only after the last code change', () => {
 test('mistakes leave out failing tests and things you declined', () => {
   assert.equal(run([sh('npm test', 'Exit code 1', true), sh('rm x', "The user doesn't want to proceed with this tool use.", true), sh('foo', 'Exit code 127', true)]).mistakes, 1);
 });
+
+// The same file as the Read and Edit tools name it on Windows, and as Git Bash names it.
+const WIN = 'C:\\w\\app';
+function windows(steps) {
+  const out = []; let n = 0;
+  for (const [name, input] of steps) {
+    const id = 't' + (++n), timestamp = new Date(Date.UTC(2026, 0, 1) + n * 1000).toISOString();
+    out.push({ type: 'assistant', timestamp, requestId: 'r' + n, message: { model: 'm', usage: { input_tokens: 1 }, content: [{ type: 'tool_use', id, name, input }] } },
+      { type: 'user', timestamp, cwd: WIN, message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } });
+  }
+  const f = join(home(), 'a.jsonl'); writeFileSync(f, out.map(o => JSON.stringify(o)).join('\n'));
+  const r = analyze([f]).counts; return [r.opens, r.wastedOpens];
+}
+const win = WIN + '\\a.js', edit = ['Edit', { file_path: win }];
+test('Windows: every spelling of a path is one file', () => {
+  for (const other of ['cat a.js', 'cat ./a.js', 'cat /c/w/app/a.js', 'cat C:/w/app/a.js', 'cat c:/w/app/a.js', 'cd /c/w && cat app/a.js']) {
+    assert.deepEqual(windows([read(win), sh(other)]), [2, 1], other);
+  }
+});
+test('Windows: a change through one spelling clears what was read through another', () => {
+  assert.deepEqual(windows([sh('cat a.js'), edit, sh('cat a.js')]), [2, 0]);
+  assert.deepEqual(windows([read(win), sh("sed -i 's/a/b/' a.js"), read(win)]), [2, 0]);
+});
+test('Windows: files in the temp folder are not code and not repeats', () => {
+  const f = 'C:\\Users\\x\\AppData\\Local\\Temp\\s\\a.js';
+  assert.deepEqual(windows([read(f), read(f)]), [2, 0]);
+});
+
+test('Windows: a cd to an unknown folder does not lose the spelling', () => {
+  assert.deepEqual(windows([read(win), sh('cd "$S" && cat /c/w/app/a.js')]), [2, 1]);
+});
+test('a failing test run through PowerShell is no mistake', () => {
+  assert.equal(run([['PowerShell', { command: 'npm test' }, 'Exit code 1', true]]).mistakes, 0);
+});
